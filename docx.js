@@ -2,7 +2,7 @@
  * Un .docx es un ZIP con XML; aquí se arma un ZIP sin compresión (método "store").
  *
  *   Docx.build(bloques) → Blob
- *   Bloques: { p, b, i, align, size, color } · { table: [[celdas]], head } · { br } · { gap }
+ *   Bloques: { p, b, i, align, size, color } · { table: [[celdas]], head, widths: [%] } · { br } · { gap }
  *   El texto [[campo]] se escribe como «campo» resaltado en amarillo, para completarlo.
  */
 (function () {
@@ -26,13 +26,14 @@
 
   function table(bl) {
     const cols = Math.max(...bl.table.map((r) => r.length));
-    const w = Math.floor(9360 / cols);
+    // widths: porcentajes opcionales por columna; si no, columnas iguales
+    const ws = Array.from({ length: cols }, (_, i) => Math.floor(9360 * ((bl.widths && bl.widths[i]) || 100 / cols) / 100));
     const border = '<w:top w:val="single" w:sz="4" w:color="999999"/><w:left w:val="single" w:sz="4" w:color="999999"/><w:bottom w:val="single" w:sz="4" w:color="999999"/><w:right w:val="single" w:sz="4" w:color="999999"/><w:insideH w:val="single" w:sz="4" w:color="999999"/><w:insideV w:val="single" w:sz="4" w:color="999999"/>';
     const rows = bl.table.map((r, ri) => `<w:tr>${Array.from({ length: cols }, (_, ci) => {
       const head = bl.head && ri === 0;
-      return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="E7EEF5"/>' : ""}</w:tcPr><w:p><w:pPr><w:spacing w:after="0"/></w:pPr>${runs(r[ci] ?? "", { b: head, size: 10 })}</w:p></w:tc>`;
+      return `<w:tc><w:tcPr><w:tcW w:w="${ws[ci]}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="E7EEF5"/>' : ""}</w:tcPr><w:p><w:pPr><w:spacing w:after="0"/></w:pPr>${runs(r[ci] ?? "", { b: head, size: 10 })}</w:p></w:tc>`;
     }).join("")}</w:tr>`).join("");
-    return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${border}</w:tblBorders><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${Array.from({ length: cols }, () => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${rows}</w:tbl><w:p><w:pPr><w:spacing w:after="0"/></w:pPr></w:p>`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${border}</w:tblBorders><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${rows}</w:tbl><w:p><w:pPr><w:spacing w:after="0"/></w:pPr></w:p>`;
   }
 
   function documentXml(bloques) {
