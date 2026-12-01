@@ -1,5 +1,5 @@
 /* Asistente de trámites INVIMA — lógica de la interfaz.
- * El contenido regulatorio vive en data/tramites.js y data/listas.js.
+ * El contenido regulatorio vive en data/tramites.js, data/listas.js y data/modelos.js.
  * Todo se guarda en el navegador (localStorage); no hay servidor.
  */
 (function () {
@@ -17,17 +17,19 @@
     ["parcial", "Parcial"],
     ["no-cumple", "No cumple"],
     ["no-verificable", "No verificable"],
+    ["na", "No aplica"],
   ];
 
   /* ---------- Estado ---------- */
   const defaults = () => ({
-    config: { grupo: "rs", solicitud: "nuevo", producto: "eb", clase: "I", modalidad: "importar", mod: "mod-referencias",
-      esteril: false, vidaUtil: false, implantable: false, contacto: false, apoderado: false, poderExterior: false },
+    config: { grupo: "rs", solicitud: "nuevo", producto: "eb", clase: "I", modalidad: "importar", mods: ["Y1"],
+      esteril: false, vidaUtil: false, implantable: false, contacto: false, apoderado: false, poderExterior: false, usoPropio: false },
     checklist: {},
     form: {},
     pres: [],
     comp: [],
     refs: [],
+    modRows: [],
     ui: { tab: "chequeo", notas: true, stickerRef: 0 },
   });
 
@@ -39,13 +41,17 @@
 
   function mergeState(s) {
     const d = defaults();
+    const config = { ...d.config, ...(s.config || {}) };
+    if (!Array.isArray(config.mods)) config.mods = d.config.mods;
+    config.mods = config.mods.filter((id) => MODIFICACIONES.some((m) => m.id === id));
     return {
-      config: { ...d.config, ...(s.config || {}) },
+      config,
       checklist: s.checklist && typeof s.checklist === "object" ? s.checklist : {},
       form: s.form && typeof s.form === "object" ? s.form : {},
       pres: Array.isArray(s.pres) ? s.pres : [],
       comp: Array.isArray(s.comp) ? s.comp : [],
       refs: Array.isArray(s.refs) ? s.refs : [],
+      modRows: Array.isArray(s.modRows) ? s.modRows : [],
       ui: { ...d.ui, ...(s.ui || {}) },
     };
   }
@@ -70,23 +76,43 @@
     };
   }
 
+  function modsSeleccionadas() {
+    const c = ctx();
+    return MODIFICACIONES.filter((m) => c.mods.includes(m.id) && (!m.si || m.si(c)));
+  }
+
+  function tarifaMod(mods) {
+    const legal = mods.some((m) => m.tipo === "legal"), tecnica = mods.some((m) => m.tipo === "tecnica");
+    if (legal && tecnica) return TARIFAS.find((t) => t.codigo === "4001-38");
+    if (legal) return TARIFAS.find((t) => t.codigo === "4001-36");
+    if (tecnica) return TARIFAS.find((t) => t.codigo === "4001-37");
+    return null;
+  }
+
   function tramiteActual() {
     const c = ctx();
-    if (c.grupo === "mod") return TRAMITES.find((t) => t.id === c.mod);
-    const pref = c.producto === "dm" ? "dm" : "rs";
-    return TRAMITES.find((t) => t.id === `${pref}-${c.riesgo}-${c.modalidad === "importar" ? "imp" : "fab"}`);
+    if (c.grupo === "mod") {
+      const mods = modsSeleccionadas();
+      return { id: "mod", grupo: "mod", mods, tarifa: tarifaMod(mods),
+        archivo: "Formulario ASS-RSA-FM007 v17, hoja MODIFICACIONES AUTOMATICAS", otros: MOD_OTROS };
+    }
+    return TRAMITES.find((t) => t.id === `${c.producto}-${c.riesgo}-${c.modalidad === "importar" ? "imp" : "fab"}`);
   }
 
   function hojaFormulario() {
     const c = state.config;
-    if (c.grupo === "mod") return "MODIFICACIONES AUTOMATICAS (confirme la hoja de su modificación en el instructivo)";
+    if (c.grupo === "mod") return "MODIFICACIONES AUTOMATICAS";
     if (c.producto === "eb") return c.solicitud === "renovacion" ? "RENOV (EB)" : "(EB) EQUIPOS BIOMÉDICOS";
     return c.solicitud === "renovacion" ? "RENOVA (DM)" : "(DM) DISPOSITIVOS MÉDICOS";
   }
 
   function nombreTramite(t) {
     const c = state.config;
-    if (t.grupo === "mod") return t.nombre;
+    if (t.grupo === "mod") {
+      if (!t.mods.length) return "Modificación · elija al menos una";
+      const tipo = t.mods.every((m) => m.tipo === "legal") ? "legal" : t.mods.every((m) => m.tipo === "tecnica") ? "técnica" : "técnica y legal";
+      return `Modificación ${tipo} · ${t.mods.map((m) => m.letras).join(" + ")}`;
+    }
     const clase = c.clase === "IIb" || c.clase === "III" ? "IIb y III" : c.clase;
     const sol = c.solicitud === "renovacion" ? "Renovación" : "Registro nuevo";
     const tipo = ctx().permiso ? "permiso de comercialización" : "registro sanitario";
@@ -96,52 +122,89 @@
   /* ---------- Configuración ---------- */
   const configForm = $("#configForm");
 
+  function renderModLista() {
+    const c = ctx();
+    const grupo = (tipo, titulo) => `<p class="mod-grupo">${titulo}</p>` + MODIFICACIONES.filter((m) => m.tipo === tipo).map((m) => {
+      const disponible = !m.si || m.si(c);
+      return `<label class="check mod-check${disponible ? "" : " off"}"><input type="checkbox" name="mod" value="${m.id}"${c.mods.includes(m.id) && disponible ? " checked" : ""}${disponible ? "" : " disabled"} /> <span><b>${esc(m.letras)}</b> ${esc(m.nombre)}${disponible ? "" : " (solo equipos biomédicos)"}</span></label>`;
+    }).join("");
+    $("#modLista").innerHTML = grupo("legal", "Legales") + grupo("tecnica", "Técnicas");
+  }
+
   function pintarConfig() {
     const c = state.config;
     $$("input[name=grupo]", configForm).forEach((r) => (r.checked = r.value === c.grupo));
-    ["solicitud", "producto", "clase", "modalidad", "mod"].forEach((k) => (configForm.elements[k].value = c[k]));
-    ["esteril", "vidaUtil", "implantable", "contacto", "apoderado", "poderExterior"].forEach((k) => (configForm.elements[k].checked = !!c[k]));
+    ["solicitud", "producto", "clase", "modalidad"].forEach((k) => (configForm.elements[k].value = c[k]));
+    ["esteril", "vidaUtil", "implantable", "contacto", "apoderado", "poderExterior", "usoPropio"].forEach((k) => (configForm.elements[k].checked = !!c[k]));
+    renderModLista();
     visibilidadConfig();
   }
 
   function visibilidadConfig() {
     const c = state.config;
-    $$("[data-show]", configForm).forEach((el) => (el.hidden = el.dataset.show !== c.grupo));
+    $$("[data-show]").forEach((el) => (el.hidden = el.dataset.show !== c.grupo));
     $("[data-show-if=apoderado]").hidden = !c.apoderado;
   }
 
   configForm.addEventListener("change", (e) => {
     const el = e.target;
     if (!el.name) return;
-    state.config[el.name] = el.type === "checkbox" ? el.checked : el.value;
+    if (el.name === "mod") {
+      state.config.mods = $$("input[name=mod]:checked", configForm).map((i) => i.value);
+    } else {
+      state.config[el.name] = el.type === "checkbox" ? el.checked : el.value;
+      if (el.name === "producto") renderModLista();
+    }
     visibilidadConfig();
     renderTodo();
     save();
   });
 
   /* ---------- Lista de chequeo ---------- */
+  const claveEstado = (t) => t.id;
+
   function itemsTramite() {
     const t = tramiteActual();
     const c = ctx();
-    const comunes = t.numerados ? [] : (t.grupo === "mod" ? COMUNES_MOD(c) : COMUNES_RS(c)).map((id) => ({ id, n: null, grupo: "comun" }));
-    const especificos = t.docs.map(([id, n]) => ({ id, n, grupo: "especifico" }));
-    const todos = [...comunes, ...especificos];
-    // Los documentos de la hoja (DM) comparten alertas con su equivalente de equipo biomédico (campo base)
+    let todos;
+    if (t.grupo === "mod") {
+      todos = MOD_COMUNES.map(([id, n]) => ({ id, n, grupo: "Para todas las modificaciones" }));
+      for (const m of t.mods) m.docs.forEach((d, i) => {
+        if (d.si && !d.si(c)) return;
+        todos.push({ id: `m${m.id}_${i + 1}`, n: i + 1, grupo: `${m.letras} · ${m.nombre}`, mod: m });
+      });
+    } else {
+      todos = t.docs.map(([id, n]) => ({ id, n, grupo: `Documentos anexos · hoja ${t.hoja} del formulario` }));
+    }
+    // Los documentos equivalentes comparten alertas (campo base)
     const base = (id) => DOCUMENTOS[id].base || id;
     const aplicaDoc = (id) => !DOCUMENTOS[id].si || DOCUMENTOS[id].si(c);
     const presentes = new Set(todos.filter((it) => aplicaDoc(it.id)).map((it) => base(it.id)));
     // Cada alerta se muestra una sola vez, en el primer documento de su lista que esté en el trámite
+    const vistas = new Set();
     const hogar = (x) => (!x.si || x.si(c)) ? x.docs.find((d) => presentes.has(d)) : null;
     return todos.map((it) => {
-      const doc = DOCUMENTOS[it.id];
+      const original = DOCUMENTOS[it.id];
+      const alt = original.alterno && original.alterno.si(c) ? original.alterno : null;
+      const doc = alt ? { ...original, titulo: alt.titulo, texto: alt.texto, practica: alt.practica } : original;
       const aplica = aplicaDoc(it.id);
       const b = base(it.id);
-      return { ...it, doc, aplica, lecciones: aplica ? LECCIONES.filter((l) => hogar(l) === b) : [], notas: aplica ? NOTAS.filter((n) => hogar(n) === b) : [] };
+      const tomar = (lista) => lista.filter((x) => hogar(x) === b && !vistas.has(x.id) && (vistas.add(x.id), true));
+      return { ...it, doc, aplica, lecciones: aplica ? tomar(LECCIONES) : [], notas: aplica ? tomar(NOTAS) : [] };
     });
   }
 
   function estadoDe(tid, did) {
     return (state.checklist[tid] && state.checklist[tid][did]) || { estado: "", ubic: "", obs: "" };
+  }
+
+  function fuenteDe(t, it) {
+    if (t.grupo === "mod") {
+      if (!it.mod) return `Numeral ${it.n} de los documentos para todas las modificaciones · ${t.archivo}`;
+      return `${t.archivo} · ${it.mod.letras}${it.mod.lista ? ` · equivale a la lista de chequeo ${it.mod.lista}` : ""}`;
+    }
+    const ref = t.lista && t.lista[1][it.id] ? ` · numeral ${t.lista[1][it.id]} de la lista de chequeo ${t.lista[0]}` : "";
+    return `Numeral ${it.n} de la tabla de anexos, hoja ${t.hoja} del formulario ASS-RSA-FM007 v17${ref}`;
   }
 
   function renderChecklist() {
@@ -152,25 +215,26 @@
     let grupoPrevio = null;
     for (const it of items) {
       if (it.grupo !== grupoPrevio) {
-        html.push(`<h3 class="group-title">${it.grupo === "comun" ? "Documentos comunes (tabla de anexos del formulario)" : t.numerados ? "Documentos anexos · hoja (DM) del formulario" : `Requisitos específicos · ${esc(t.archivo)}`}</h3>`);
+        html.push(`<h3 class="group-title">${esc(it.grupo)}</h3>`);
         grupoPrevio = it.grupo;
       }
-      const st = estadoDe(t.id, it.id);
-      const fuente = it.n ? (t.numerados ? `Numeral ${it.n} de la tabla de anexos, hoja (DM) del formulario ASS-RSA-FM007 v17` : `Numeral ${it.n} de la lista oficial ${t.archivo}`) : "Formulario Único ASS-RSA-FM007";
+      const st = estadoDe(claveEstado(t), it.id);
       const badges = [];
       if (!it.aplica) badges.push('<span class="badge">No aplica con la configuración actual</span>');
       if (it.doc.alFinal) badges.push('<span class="badge final">Se completa al final</span>');
+      if (it.doc.practica) badges.push('<span class="badge practica">Verificado en un dossier radicado</span>');
+      if (it.aplica && modelosDeItem(it).length) badges.push('<span class="badge modelo">Tiene modelo descargable</span>');
       html.push(`
         <article class="req${it.aplica ? "" : " na"}" data-doc="${it.id}" data-estado="${it.aplica ? esc(st.estado) : ""}">
           <span class="req-n">${it.n ?? "•"}</span>
           <div class="req-body">
             <div class="req-head"><h4 class="req-title">${esc(it.doc.titulo)}</h4>${badges.join("")}</div>
             <p class="req-text">${esc(it.doc.texto)}</p>
-            <p class="req-src">${esc(fuente)}${it.doc.norma ? " · " + esc(it.doc.norma) : ""}</p>
+            <p class="req-src">${esc(fuenteDe(t, it))}${it.doc.norma ? " · " + esc(it.doc.norma) : ""}</p>
             ${it.aplica ? `
             <div class="req-fields">
               <select data-k="estado" aria-label="Estado de ${esc(it.doc.titulo)}">${ESTADOS.map(([v, l]) => `<option value="${v}"${st.estado === v ? " selected" : ""}>${l}</option>`).join("")}</select>
-              <input data-k="ubic" placeholder="Documento y página" value="${esc(st.ubic)}" aria-label="Documento y página" />
+              <input data-k="ubic" placeholder="Folios (ej. 8-27)" value="${esc(st.ubic)}" aria-label="Folios" />
               <input data-k="obs" placeholder="Observación" value="${esc(st.obs)}" aria-label="Observación" />
             </div>` : ""}
             ${it.lecciones.length ? `<div class="callout lesson"><span class="k">Lo que el INVIMA ha objetado</span>${it.lecciones.map((l) => `<p>${esc(l.texto)}${l.fuente ? ` <span class="src">(${esc(l.fuente)})</span>` : ""}</p>`).join("")}</div>` : ""}
@@ -179,6 +243,7 @@
         </article>`);
     }
     if (t.homologacion) html.unshift(`<div class="callout nota homologa"><span class="k">Países de referencia</span><p>${esc(t.homologacion)}</p></div>`);
+    if (t.grupo === "mod" && !t.mods.length) html.push('<p class="note">Elija una o más modificaciones en la configuración para ver sus documentos.</p>');
     if (t.otros) html.push(`<h3 class="group-title">Otros elementos del trámite (instructivo del formulario)</h3><ul class="plain-list">${t.otros.map((o) => `<li>${esc(o)}</li>`).join("")}</ul>`);
     cont.innerHTML = html.join("");
     cont.classList.toggle("hide-notas", !state.ui.notas);
@@ -190,7 +255,7 @@
     const k = e.target.dataset.k;
     if (!k) return;
     const art = e.target.closest(".req");
-    const tid = tramiteActual().id;
+    const tid = claveEstado(tramiteActual());
     const did = art.dataset.doc;
     state.checklist[tid] = state.checklist[tid] || {};
     state.checklist[tid][did] = { ...estadoDe(tid, did), [k]: e.target.value };
@@ -201,9 +266,10 @@
 
   function renderProgreso() {
     const t = tramiteActual();
-    const items = itemsTramite().filter((it) => it.aplica);
-    const cumple = items.filter((it) => estadoDe(t.id, it.id).estado === "cumple").length;
-    const finales = items.filter((it) => it.doc.alFinal && estadoDe(t.id, it.id).estado !== "cumple").length;
+    const tid = claveEstado(t);
+    const items = itemsTramite().filter((it) => it.aplica && estadoDe(tid, it.id).estado !== "na");
+    const cumple = items.filter((it) => estadoDe(tid, it.id).estado === "cumple").length;
+    const finales = items.filter((it) => it.doc.alFinal && estadoDe(tid, it.id).estado !== "cumple").length;
     const pct = items.length ? Math.round((cumple / items.length) * 100) : 0;
     $("#progressBar").style.width = pct + "%";
     $("#progressText").textContent = `${cumple} de ${items.length} requisitos cumplen (${pct} %)` + (finales ? ` · ${finales} se completan al final` : "");
@@ -215,7 +281,7 @@
       ["", "Sin revisar"],
     ];
     const bloques = grupos.map(([v, l]) => {
-      const lista = items.filter((it) => !it.doc.alFinal && estadoDe(t.id, it.id).estado === v);
+      const lista = items.filter((it) => !it.doc.alFinal && estadoDe(tid, it.id).estado === v);
       return lista.length ? `<li><strong>${l}:</strong> ${lista.map((it) => esc((it.n ? it.n + ". " : "") + it.doc.titulo)).join(" · ")}</li>` : "";
     }).join("");
     $("#faltantes").innerHTML = bloques ? `<h3>Pendientes del dossier</h3><ul>${bloques}</ul><p class="note">No incluye los documentos que se completan al final.</p>` : (items.length ? '<h3>Pendientes del dossier</h3><p class="note">Todos los requisitos revisados cumplen.</p>' : "");
@@ -228,8 +294,8 @@
   });
 
   $("#btnResetChequeo").addEventListener("click", () => {
-    if (!confirm("¿Borrar los estados y observaciones de la lista de chequeo de este trámite?")) return;
-    delete state.checklist[tramiteActual().id];
+    if (!confirm("¿Borrar los estados, folios y observaciones de la lista de chequeo de este trámite?")) return;
+    delete state.checklist[claveEstado(tramiteActual())];
     renderChecklist();
     save();
   });
@@ -238,13 +304,104 @@
 
   $("#btnCsvChequeo").addEventListener("click", () => {
     const t = tramiteActual();
-    const filas = [["Numeral", "Requisito", "Aplica", "Estado", "Documento y página", "Observación", "Se completa al final"]];
+    const filas = [["Grupo", "Numeral", "Requisito", "Aplica", "Estado", "Folios", "Observación", "Se completa al final"]];
     for (const it of itemsTramite()) {
-      const st = estadoDe(t.id, it.id);
+      const st = estadoDe(claveEstado(t), it.id);
       const etiqueta = (ESTADOS.find(([v]) => v === st.estado) || ESTADOS[0])[1];
-      filas.push([it.n ?? "", it.doc.titulo, it.aplica ? "Sí" : "No", it.aplica ? etiqueta : "", st.ubic, st.obs, it.doc.alFinal ? "Sí" : ""]);
+      filas.push([it.grupo, it.n ?? "", it.doc.titulo, it.aplica ? "Sí" : "No", it.aplica ? etiqueta : "", st.ubic, st.obs, it.doc.alFinal ? "Sí" : ""]);
     }
     descargar(`chequeo_${t.id}.csv`, csv(filas), "text/csv");
+  });
+
+  /* ---------- Modelos descargables ---------- */
+  function modelosDeItem(it) {
+    const c = ctx();
+    return (it.doc.modelos || []).filter((id) => MODELOS[id] && (!MODELOS[id].si || MODELOS[id].si(c)));
+  }
+
+  function modelosTramite() {
+    const vistos = new Map();
+    for (const it of itemsTramite()) {
+      if (!it.aplica) continue;
+      for (const id of modelosDeItem(it)) {
+        if (!vistos.has(id)) vistos.set(id, []);
+        vistos.get(id).push(it);
+      }
+    }
+    if (!vistos.has("indiceFolios")) vistos.set("indiceFolios", []);
+    return [...vistos.entries()].map(([id, items]) => ({ id, ...MODELOS[id], items }));
+  }
+
+  const F = (v, campo) => (vacio(v) ? `[[${campo}]]` : String(v).trim());
+
+  function datosModelo() {
+    const f = state.form;
+    const c = ctx();
+    const t = tramiteActual();
+    const refs = state.refs.map((r) => (r.codigo || "").trim()).filter(Boolean);
+    const nombre = [f.nombre, f.generico].filter((s) => !vacio(s)).map((s) => s.trim()).join(" / ");
+    const tid = claveEstado(t);
+    const hoy = new Date().toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
+    const numero = (f.numeroRegistro || "").trim();
+    return {
+      fecha: hoy,
+      ciudad: F(f.ciudad, "Ciudad"),
+      titular: F(f.titular, "Titular"), titularNit: F(f.titularNit, "NIT del titular"), titularDir: F(f.titularDir, "Dirección del titular"),
+      fabricante: F(f.fabricante, "Fabricante"), fabricanteDir: F(f.fabricanteDir, "Dirección del fabricante"),
+      importador: F(f.importador || f.titular, "Importador"), importadorNit: F(f.importadorNit || f.titularNit, "NIT del importador"),
+      importadorDir: F(f.importadorDir || f.titularDir, "Dirección del importador"),
+      representante: F(f.firmante, "Representante legal"), ccRepresentante: F(f.ccFirmante, "Cédula"),
+      nombreCompleto: F(nombre, "Nombre del producto / nombre genérico"), marca: F(f.marca, "Marca"),
+      refs: refs.length ? refs : ["[[Modelo o referencia]]"], refsTexto: refs.length ? refs.join(", ") : "[[Modelos o referencias]]",
+      indicaciones: F(f.indicaciones, "Indicaciones y usos"), vidaUtilValor: vacio(f.vidaUtilValor) || /^n\/?a$/i.test(f.vidaUtilValor.trim()) ? "[[valor declarado por el fabricante]]" : f.vidaUtilValor.trim(),
+      ccaaNumero: F(f.ccaaNumero, "Número del CCAA"),
+      numeroRegistro: F(numero, "Número de registro o permiso"), expediente: F(f.expediente, "Expediente"),
+      tipoRegistro: c.permiso ? "permiso de comercialización" : "registro sanitario",
+      roles: "[[titular, importador y/o acondicionador]]",
+      numLabel: c.permiso ? "Permiso de Comercialización No." : "Registro Sanitario No.",
+      numValor: numero || "INVIMA ____________",
+      tramiteNombre: nombreTramite(t),
+      mods: t.grupo === "mod" ? t.mods : [],
+      modRows: state.modRows.filter((r) => !vacio(r.letra) || !vacio(r.actual) || !vacio(r.debe)),
+      items: itemsTramite().filter((it) => it.aplica).map((it) => {
+        const st = estadoDe(tid, it.id);
+        const no = st.estado === "na";
+        return { n: String(it.n ?? ""), titulo: (it.mod ? `${it.mod.letras} · ` : "") + it.doc.titulo, si: no ? "" : "X", no: no ? "X" : "", folio: no ? "N/A" : (st.ubic || "") };
+      }),
+    };
+  }
+
+  function bloquesModelo(m, encabezado) {
+    const bl = m.build(datosModelo(), ctx());
+    return encabezado ? [{ p: `[Modelo de referencia: ${m.titulo} · Lo emite: ${m.emite}. Complete los campos resaltados y borre esta línea.]`, i: true, size: 8, color: "7A869A" }, ...bl] : bl;
+  }
+
+  const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
+
+  function renderModelos() {
+    const lista = modelosTramite();
+    $("#modelosLista").innerHTML = lista.map((m) => `
+      <article class="modelo-card">
+        <div>
+          <h4>${esc(m.titulo)}</h4>
+          <p class="modelo-meta">Lo emite: ${esc(m.emite)}${m.items.length ? ` · Para: ${esc(m.items.map((it) => (it.mod ? it.mod.letras + " " : "") + (it.n ? "numeral " + it.n : it.doc.titulo)).join(", "))}` : ""}</p>
+          <p class="modelo-nota">${esc(m.nota)}</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" type="button" data-modelo="${m.id}">Descargar .docx</button>
+      </article>`).join("");
+  }
+
+  $("#modelosLista").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-modelo]");
+    if (!b) return;
+    const m = { id: b.dataset.modelo, ...MODELOS[b.dataset.modelo] };
+    descargarBlob(`modelo-${slug(m.titulo)}.docx`, Docx.build(bloquesModelo(m, false)));
+  });
+
+  $("#btnModelosTodos").addEventListener("click", () => {
+    const lista = modelosTramite();
+    const bloques = lista.flatMap((m, i) => [...(i ? [{ br: true }] : []), ...bloquesModelo(m, true)]);
+    descargarBlob(`modelos-${slug(nombreTramite(tramiteActual()))}.docx`, Docx.build(bloques));
   });
 
   /* ---------- Formulario ---------- */
@@ -292,6 +449,11 @@
       <td>${inp("refs", i, "descripcion", r.descripcion)}</td>
       <td><select data-t="refs" data-i="${i}" data-k="esteril"><option value="">—</option><option value="si"${r.esteril === "si" ? " selected" : ""}>Sí</option><option value="no"${r.esteril === "no" ? " selected" : ""}>No</option></select></td>
       <td>${inp("refs", i, "vida", r.vida, 'placeholder="N/A"')}</td>`)).join("") : vacia(6, "Sin referencias.");
+
+    $("#tablaModRows tbody").innerHTML = state.modRows.length ? state.modRows.map((r, i) => fila("modRows", i, `
+      <td>${inp("modRows", i, "letra", r.letra, 'placeholder="Y1"')}</td>
+      <td><textarea data-t="modRows" data-i="${i}" data-k="actual" rows="2">${esc(r.actual)}</textarea></td>
+      <td><textarea data-t="modRows" data-i="${i}" data-k="debe" rows="2">${esc(r.debe)}</textarea></td>`)).join("") : vacia(4, "Sin filas. Agregue una por cada letra de la modificación.");
     renderSalidas();
   }
 
@@ -305,6 +467,11 @@
 
   $("#btnAddPres").addEventListener("click", () => { state.pres.push({ empaque: "", contenido: "", unidad: "", muestra: false }); renderTablas(); save(); });
   $("#btnAddComp").addEventListener("click", () => { state.comp.push({ parte: "", composicion: "" }); renderTablas(); save(); });
+  $("#btnAddModRow").addEventListener("click", () => {
+    const letra = (modsSeleccionadas()[state.modRows.length] || {}).letras || "";
+    state.modRows.push({ letra: letra.split(",")[0].trim(), actual: "COMO ACTUALMENTE FIGURA EN EL REGISTRO", debe: "" });
+    renderTablas(); save();
+  });
   $("#btnAddRef").addEventListener("click", () => { state.refs.push({ familia: "", codigo: "", descripcion: "", esteril: "", vida: "" }); renderTablas(); save(); });
   $("#btnPasteRefs").addEventListener("click", () => {
     const area = $("#pasteArea");
@@ -342,6 +509,14 @@
     const ok = (t) => out.push(["ok", t]);
     const esRs = c.grupo === "rs";
 
+    if (!esRs) {
+      const t = tramiteActual();
+      if (!t.mods.length) warn("No ha elegido ninguna modificación en la configuración.");
+      if (vacio(f.numeroRegistro)) err("Falta el número del registro sanitario o permiso que se modifica.");
+      if (vacio(f.expediente)) warn("Falta el número de expediente.");
+      if (t.mods.length && !state.modRows.some((r) => !vacio(r.debe))) warn("Complete la tabla \"Actualmente figura / Como debe figurar\": ese texto se transcribe en la resolución.");
+      state.modRows.forEach((r, i) => { if (!vacio(r.letra) && vacio(r.debe)) err(`La fila ${i + 1} (${r.letra}) no dice cómo debe figurar en la resolución.`); });
+    }
     if (vacio(f.nombre)) err("Falta el nombre del producto.");
     if (vacio(f.generico)) warn("Falta el nombre genérico. Debe describir el producto (y va en el sticker junto al nombre).");
     if (vacio(f.marca)) warn("Falta la marca del producto.");
@@ -361,7 +536,7 @@
 
     // Referencias
     const refs = state.refs;
-    if (!refs.length) (esRs || c.mod === "mod-referencias") ? warn("No hay referencias. Liste cada código con su descripción, tal como en el CVL.") : null;
+    if (!refs.length) (esRs || c.mods.includes("Y1")) ? warn("No hay referencias. Liste cada código con su descripción, tal como en el CVL.") : null;
     const codigos = new Map();
     refs.forEach((r, i) => {
       const nom = r.codigo ? `«${r.codigo}»` : `de la fila ${i + 1}`;
@@ -384,7 +559,7 @@
     });
 
     // Vigencias
-    if (c.grupo === "rs" ? c.modalidad === "importar" : ["mod-referencias", "mod-fabricante"].includes(c.mod)) {
+    if (c.grupo === "rs" ? c.modalidad === "importar" : c.mods.some((id) => ["Y1", "H", "E", "O"].includes(id))) {
       const exp = fecha(f.cvlExpedicion);
       const vig = fecha(f.cvlVigencia);
       if (!exp && !vig) warn("Registre la fecha de expedición del CVL para verificar su vigencia.");
@@ -426,7 +601,18 @@
     L.push(`TRÁMITE: ${nombreTramite(t)}`);
     L.push(`HOJA DEL FORMULARIO: ${hojaFormulario()}`);
     if (c.grupo === "rs") L.push(`CLASIFICACIÓN: ${c.clase}    MODALIDAD: ${c.modalidad === "importar" ? "IMPORTAR Y VENDER" : "FABRICAR Y VENDER"}`);
-    L.push("", "1. ROLES");
+    if (c.grupo === "mod") {
+      L.push(`TARIFA: ${t.tarifa ? `${t.tarifa.codigo} (excepción ${t.tarifa.excepcion})` : "—"}`);
+      L.push("", "1. INFORMACIÓN DEL REGISTRO");
+      L.push(`Nombre del producto: ${v(f.nombre)}`);
+      L.push(`Número de expediente: ${v(f.expediente)} · Registro o permiso: ${v(f.numeroRegistro)} · Vigencia: ${v(f.vigenciaRegistro)}`);
+      L.push("", "2. MODIFICACIONES SELECCIONADAS");
+      t.mods.length ? t.mods.forEach((m) => L.push(`- ${m.letras}: ${m.nombre} (${m.tipo === "legal" ? "legal" : "técnica"})`)) : L.push("—");
+      L.push("", "3. INFORMACIÓN QUE ACTUALIZA");
+      state.modRows.length ? state.modRows.forEach((r) => L.push(`[${v(r.letra)}] Actualmente figura: ${v(r.actual)}
+     Como debe figurar: ${v(r.debe)}`)) : L.push("—");
+      L.push("", "4. ROLES Y PRODUCTO (referencia)");
+    } else L.push("", "1. ROLES");
     L.push(`Titular: ${v(f.titular)} · ${v(f.titularDir)}`);
     L.push(`Fabricante: ${v(f.fabricante)} · ${v(f.fabricanteDir)}`);
     L.push(`Importador: ${v(f.importador)} · ${v(f.importadorDir)}`);
@@ -563,7 +749,7 @@
     if (!confirm("¿Borrar todos los datos del formulario (roles, producto, presentaciones, referencias)? Los datos de notificación se conservan.")) return;
     const { notifCorreo = "", notifTelefono = "", notifDireccion = "" } = state.form;
     state.form = { notifCorreo, notifTelefono, notifDireccion };
-    state.pres = []; state.comp = []; state.refs = []; state.ui.stickerRef = 0;
+    state.pres = []; state.comp = []; state.refs = []; state.modRows = []; state.ui.stickerRef = 0;
     pintarForm();
     save();
   });
@@ -611,13 +797,12 @@
     const t = tramiteActual();
     $("#tramiteEyebrow").textContent = t.grupo === "mod" ? "Modificación" : (state.config.producto === "eb" ? "Equipo biomédico" : "Dispositivo médico");
     $("#tramiteTitulo").textContent = nombreTramite(t);
-    $("#tramiteFuente").textContent = `Lista de chequeo oficial: ${t.archivo} · Hoja del formulario: ${hojaFormulario()}`;
+    const tarifa = t.grupo === "mod" ? (t.tarifa ? ` · Tarifa ${t.tarifa.codigo} (${t.tarifa.tipo.toLowerCase()})` : "") : "";
+    $("#tramiteFuente").textContent = `Fuente: ${t.archivo}${tarifa}`;
     $("#hojaFormulario").textContent = hojaFormulario();
-    const aviso = $("#tramiteAviso");
-    aviso.hidden = !t.aviso;
-    aviso.textContent = t.aviso || "";
     renderChecklist();
     renderSalidas();
+    renderModelos();
   }
 
   /* ---------- Utilidades ---------- */
@@ -629,7 +814,11 @@
   }
 
   function descargar(nombre, contenido, tipo) {
-    const url = URL.createObjectURL(new Blob([contenido], { type: tipo + ";charset=utf-8" }));
+    descargarBlob(nombre, new Blob([contenido], { type: tipo + ";charset=utf-8" }));
+  }
+
+  function descargarBlob(nombre, blob) {
+    const url = URL.createObjectURL(blob);
     const a = Object.assign(document.createElement("a"), { href: url, download: nombre });
     document.body.appendChild(a);
     a.click();

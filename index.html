@@ -73,14 +73,7 @@
             <label class="field" data-show="rs"><span>Solicitud</span>
               <select name="solicitud"><option value="nuevo">Registro nuevo</option><option value="renovacion">Renovación</option></select>
             </label>
-            <label class="field" data-show="mod" hidden><span>Modificación</span>
-              <select name="mod">
-                <option value="mod-referencias">Adición de referencias (Y1)</option>
-                <option value="mod-fabricante">Adición de fabricante (H)</option>
-                <option value="mod-importador">Adición de importador</option>
-                <option value="mod-titular">Cambio de titular</option>
-              </select>
-            </label>
+            <p class="field-help" data-show="mod" hidden>Elija abajo una o más modificaciones. Si combina legales y técnicas, la tarifa es la técnico-legal.</p>
           </fieldset>
 
           <fieldset class="field-group">
@@ -105,10 +98,15 @@
             <label class="check"><input type="checkbox" name="contacto" /> Tiene partes en contacto directo con el paciente</label>
             <label class="check"><input type="checkbox" name="apoderado" /> Lo radica un apoderado</label>
             <label class="check sub" data-show-if="apoderado" hidden><input type="checkbox" name="poderExterior" /> El poder se otorgó en el exterior</label>
+            <label class="check"><input type="checkbox" name="usoPropio" /> Importación para uso propio (IPS)</label>
+          </fieldset>
+
+          <fieldset class="field-group mod-lista" data-show="mod" hidden>
+            <legend>Modificaciones (hoja MODIFICACIONES AUTOMATICAS)</legend>
+            <div id="modLista" class="mod-cols"></div>
           </fieldset>
         </form>
 
-        <div class="disclaimer" id="tramiteAviso" hidden></div>
       </div>
     </section>
 
@@ -126,6 +124,7 @@
         <div class="tabs" role="tablist" aria-label="Secciones del trámite">
           <button class="tab" role="tab" data-tab="chequeo" aria-selected="true">Lista de chequeo</button>
           <button class="tab" role="tab" data-tab="formulario" aria-selected="false">Datos del formulario</button>
+          <button class="tab" role="tab" data-tab="modelos" aria-selected="false">Modelos para llenar</button>
           <button class="tab" role="tab" data-tab="sticker" aria-selected="false">Sticker del importador</button>
           <button class="tab" role="tab" data-tab="plazos" aria-selected="false">Plazos y tarifas</button>
         </div>
@@ -165,15 +164,36 @@
           </div>
 
           <form id="dataForm" class="form-sections" onsubmit="return false">
+            <section class="q-card" data-show="mod" hidden>
+              <h3 class="card-title">Registro que se modifica</h3>
+              <div class="grid-2">
+                <label class="field"><span>Número de expediente</span><input name="expediente" /></label>
+                <label class="field"><span>Vigencia del registro</span><input type="date" name="vigenciaRegistro" /></label>
+              </div>
+              <h3 class="card-title" style="margin-top:18px">Información que actualiza</h3>
+              <p class="card-help">Una fila por letra. Lo que escriba en "Como debe figurar" se cita textualmente en la resolución. En "Actualmente figura" es válido escribir COMO ACTUALMENTE FIGURA EN EL REGISTRO.</p>
+              <div class="table-wrap">
+                <table class="data-table" id="tablaModRows">
+                  <thead><tr><th>Letra</th><th>Actualmente figura en el registro</th><th>Como debe figurar en la resolución</th><th></th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnAddModRow">+ Agregar fila</button>
+            </section>
+
             <section class="q-card">
               <h3 class="card-title">Roles del registro</h3>
               <div class="grid-2">
                 <label class="field"><span>Titular</span><input name="titular" /></label>
                 <label class="field"><span>Dirección y ciudad del titular</span><input name="titularDir" /></label>
+                <label class="field"><span>NIT del titular</span><input name="titularNit" /></label>
+                <label class="field"><span>Ciudad (para las cartas)</span><input name="ciudad" placeholder="Bogotá D.C." /></label>
                 <label class="field"><span>Fabricante</span><input name="fabricante" /></label>
                 <label class="field"><span>Ubicación del fabricante (dirección, ciudad, país)</span><input name="fabricanteDir" /></label>
                 <label class="field"><span>Importador</span><input name="importador" /></label>
                 <label class="field"><span>Ubicación del importador (dirección y ciudad)</span><input name="importadorDir" /></label>
+                <label class="field"><span>NIT del importador</span><input name="importadorNit" /></label>
+                <label class="field"><span>Cédula del representante legal</span><input name="ccFirmante" /></label>
                 <label class="field"><span>Almacenador – acondicionador</span><input name="acondicionador" /></label>
                 <label class="field"><span>Ubicación del acondicionador</span><input name="acondicionadorDir" /></label>
                 <label class="field"><span>Director técnico del importador</span><input name="directorTecnico" /></label>
@@ -244,7 +264,7 @@
                 <label class="field"><span>CVL: vigencia declarada (si la tiene)</span><input type="date" name="cvlVigencia" /></label>
                 <label class="field"><span>CCAA / BPM: número o radicado</span><input name="ccaaNumero" /></label>
                 <label class="field"><span>CCAA / BPM: vigente hasta</span><input type="date" name="ccaaVigencia" /></label>
-                <label class="field span-2"><span>Número de registro o permiso (si ya existe)</span><input name="numeroRegistro" placeholder="Se deja en blanco en un registro nuevo" /></label>
+                <label class="field span-2"><span>Número de registro o permiso (si ya existe; obligatorio en modificaciones)</span><input name="numeroRegistro" placeholder="Se deja en blanco en un registro nuevo" /></label>
               </div>
             </section>
 
@@ -270,6 +290,17 @@
             </div>
             <pre class="resumen" id="resumen"></pre>
           </section>
+        </div>
+
+        <!-- Modelos -->
+        <div class="panel" id="panel-modelos" role="tabpanel" hidden>
+          <div class="toolbar">
+            <p class="toolbar-note">Cartas y declaraciones de referencia en Word para este trámite, armadas con lo que piden el formulario y los dossiers radicados. Los datos del formulario se llenan solos; lo que falta queda resaltado en amarillo. No incluyen resultados de estudios: esos los declara el fabricante.</p>
+            <div class="toolbar-actions">
+              <button class="btn btn-primary btn-sm" type="button" id="btnModelosTodos">Descargar todos (.docx)</button>
+            </div>
+          </div>
+          <div id="modelosLista" class="modelos-lista"></div>
         </div>
 
         <!-- Sticker -->
@@ -327,6 +358,8 @@
 
   <script src="data/listas.js"></script>
   <script src="data/tramites.js"></script>
+  <script src="data/modelos.js"></script>
+  <script src="docx.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
