@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Asistente de trámites INVIMA · Dispositivos médicos</title>
+  <meta name="description" content="Guía de requisitos, lista de chequeo del dossier y datos del Formulario Único ASS-RSA-FM007 para registros sanitarios y modificaciones de dispositivos médicos ante el INVIMA (Decreto 4725 de 2005)." />
+  <meta property="og:title" content="Asistente de trámites INVIMA · Dispositivos médicos" />
+  <meta property="og:description" content="Requisitos por trámite, lista de chequeo del dossier y formulario prellenado para registros sanitarios de dispositivos médicos ante el INVIMA." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://manuelmelo2001.github.io/invima-tramites/" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B1220'/%3E%3Cpath d='M10 7h9l4 4v14H10z' fill='none' stroke='%235EEAD4' stroke-width='2'/%3E%3Cpath d='M13 17l2.5 2.5L20 15' fill='none' stroke='%235EEAD4' stroke-width='2'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <meta name="theme-color" content="#0B1220" />
+  <!-- Tema: oscuro por defecto; comparte la preferencia con el portafolio (mismo dominio) -->
+  <script>
+    (function () {
+      var theme = "dark";
+      try { if (localStorage.getItem("themeChoice") === "light") theme = "light"; } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="https://manuelmelo2001.github.io/" class="brand" title="Manuel Melo">MM<span>.</span></a>
+      <span class="nav-title">Asistente de trámites INVIMA</span>
+      <div class="nav-tools">
+        <button class="tool-btn icon-btn" id="themeToggle" type="button" aria-label="Cambiar modo claro / oscuro">
+          <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <p class="eyebrow">Dispositivos médicos · Decreto 4725 de 2005</p>
+        <h1>Asistente de trámites INVIMA</h1>
+        <p class="headline">Elija el trámite y obtenga los requisitos oficiales, una lista de chequeo del dossier y los datos del Formulario Único ASS-RSA-FM007 listos para copiar.</p>
+        <ul class="intro-points">
+          <li>Requisitos tomados de las listas de chequeo del INVIMA, con su numeral y artículo.</li>
+          <li>Alertas con los errores que el INVIMA suele objetar en autos de requerimiento.</li>
+          <li>Todo queda en su navegador: no se envía nada a ningún servidor.</li>
+        </ul>
+        <div class="disclaimer">
+          Herramienta de apoyo. No radica trámites ni reemplaza la revisión de un profesional: confirme siempre los requisitos vigentes en los canales oficiales del INVIMA. La herramienta no genera resultados de estudios técnicos, de estabilidad ni de vida útil; esos datos deben venir del fabricante.
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. Configuración del trámite -->
+    <section class="section alt" id="config">
+      <div class="container">
+        <h2 class="section-title">1. Configure el trámite</h2>
+        <p class="section-sub">Las respuestas ajustan la lista de requisitos y las alertas.</p>
+
+        <form class="q-card config-grid" id="configForm" onsubmit="return false">
+          <fieldset class="field-group">
+            <legend>Tipo de trámite</legend>
+            <label class="option"><input type="radio" name="grupo" value="rs" checked /><span><strong>Registro sanitario o permiso de comercialización</strong><small>Nuevo o renovación</small></span></label>
+            <label class="option"><input type="radio" name="grupo" value="mod" /><span><strong>Modificación de un registro</strong><small>Referencias, fabricante, importador o titular</small></span></label>
+            <label class="field" data-show="rs"><span>Solicitud</span>
+              <select name="solicitud"><option value="nuevo">Registro nuevo</option><option value="renovacion">Renovación</option></select>
+            </label>
+            <label class="field" data-show="mod" hidden><span>Modificación</span>
+              <select name="mod">
+                <option value="mod-referencias">Adición de referencias (Y1)</option>
+                <option value="mod-fabricante">Adición de fabricante (H)</option>
+                <option value="mod-importador">Adición de importador</option>
+                <option value="mod-titular">Cambio de titular</option>
+              </select>
+            </label>
+          </fieldset>
+
+          <fieldset class="field-group">
+            <legend>Producto</legend>
+            <label class="field"><span>Tipo de producto</span>
+              <select name="producto"><option value="eb">Equipo biomédico</option><option value="dm">Dispositivo médico (no equipo)</option></select>
+            </label>
+            <label class="field"><span>Clase de riesgo</span>
+              <select name="clase"><option value="I">I</option><option value="IIa">IIa</option><option value="IIb">IIb</option><option value="III">III</option></select>
+            </label>
+            <label class="field" data-show="rs"><span>Modalidad</span>
+              <select name="modalidad"><option value="importar">Importar y vender</option><option value="fabricar">Fabricar y vender</option></select>
+            </label>
+            <p class="field-help">¿No conoce la clase? <a href="https://manuelmelo2001.github.io/medical-device-classifier/" target="_blank" rel="noopener">Use el clasificador por reglas del Decreto 4725 →</a></p>
+          </fieldset>
+
+          <fieldset class="field-group">
+            <legend>Características</legend>
+            <label class="check"><input type="checkbox" name="esteril" /> Tiene referencias o accesorios estériles de fábrica</label>
+            <label class="check"><input type="checkbox" name="vidaUtil" /> El fabricante declara vida útil</label>
+            <label class="check"><input type="checkbox" name="implantable" /> Es implantable</label>
+            <label class="check"><input type="checkbox" name="contacto" /> Tiene partes en contacto directo con el paciente</label>
+            <label class="check"><input type="checkbox" name="apoderado" /> Lo radica un apoderado</label>
+            <label class="check sub" data-show-if="apoderado" hidden><input type="checkbox" name="poderExterior" /> El poder se otorgó en el exterior</label>
+          </fieldset>
+        </form>
+
+        <div class="disclaimer" id="dmPending" hidden>
+          <strong>Lista pendiente para dispositivos médicos (no equipos).</strong> Las listas de chequeo oficiales incluidas son de <em>equipo biomédico</em>. Se muestran como referencia, pero verifique los requisitos de dispositivo médico contra el Decreto 4725, art. 18, y la hoja "(DM)" del formulario antes de usarlos.
+        </div>
+        <div class="disclaimer" id="tramiteAviso" hidden></div>
+      </div>
+    </section>
+
+    <!-- 2. Resultados -->
+    <section class="section" id="resultado">
+      <div class="container">
+        <div class="tramite-head">
+          <div>
+            <p class="eyebrow" id="tramiteEyebrow"></p>
+            <h2 class="section-title" id="tramiteTitulo"></h2>
+            <p class="section-sub" id="tramiteFuente"></p>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Secciones del trámite">
+          <button class="tab" role="tab" data-tab="chequeo" aria-selected="true">Lista de chequeo</button>
+          <button class="tab" role="tab" data-tab="formulario" aria-selected="false">Datos del formulario</button>
+          <button class="tab" role="tab" data-tab="sticker" aria-selected="false">Sticker del importador</button>
+          <button class="tab" role="tab" data-tab="plazos" aria-selected="false">Plazos y tarifas</button>
+        </div>
+
+        <!-- Lista de chequeo -->
+        <div class="panel" id="panel-chequeo" role="tabpanel">
+          <div class="toolbar">
+            <div class="progress-wrap">
+              <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+              <p class="progress-text" id="progressText"></p>
+            </div>
+            <div class="toolbar-actions">
+              <label class="switch"><input type="checkbox" id="toggleNotas" checked /> Notas del gestor</label>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnCsvChequeo">Exportar CSV</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnPrint">Imprimir</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnResetChequeo">Reiniciar</button>
+            </div>
+          </div>
+          <div class="legend">
+            <span><i class="dot lesson"></i>Lo que el INVIMA ha objetado</span>
+            <span><i class="dot nota"></i>Criterio del gestor (no es requisito oficial)</span>
+          </div>
+          <div id="checklist"></div>
+          <div class="faltantes" id="faltantes"></div>
+        </div>
+
+        <!-- Formulario -->
+        <div class="panel" id="panel-formulario" role="tabpanel" hidden>
+          <div class="toolbar">
+            <p class="toolbar-note">Campos del Formulario Único ASS-RSA-FM007 v17, hoja <strong id="hojaFormulario"></strong>. Copie los datos al Excel oficial: el formulario institucional no se puede editar ni reemplazar.</p>
+            <div class="toolbar-actions">
+              <button class="btn btn-ghost btn-sm" type="button" id="btnEjemplo">Cargar ejemplo ficticio</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnExportJson">Guardar caso (.json)</button>
+              <label class="btn btn-ghost btn-sm file-btn">Abrir caso<input type="file" id="fileImport" accept=".json,application/json" /></label>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnBorrar">Borrar datos</button>
+            </div>
+          </div>
+
+          <form id="dataForm" class="form-sections" onsubmit="return false">
+            <section class="q-card">
+              <h3 class="card-title">Roles del registro</h3>
+              <div class="grid-2">
+                <label class="field"><span>Titular</span><input name="titular" /></label>
+                <label class="field"><span>Dirección y ciudad del titular</span><input name="titularDir" /></label>
+                <label class="field"><span>Fabricante</span><input name="fabricante" /></label>
+                <label class="field"><span>Ubicación del fabricante (dirección, ciudad, país)</span><input name="fabricanteDir" /></label>
+                <label class="field"><span>Importador</span><input name="importador" /></label>
+                <label class="field"><span>Ubicación del importador (dirección y ciudad)</span><input name="importadorDir" /></label>
+                <label class="field"><span>Almacenador – acondicionador</span><input name="acondicionador" /></label>
+                <label class="field"><span>Ubicación del acondicionador</span><input name="acondicionadorDir" /></label>
+                <label class="field"><span>Director técnico del importador</span><input name="directorTecnico" /></label>
+                <label class="field"><span>Representante legal o apoderado</span><input name="firmante" /></label>
+              </div>
+            </section>
+
+            <section class="q-card">
+              <h3 class="card-title">Información del producto</h3>
+              <div class="grid-2">
+                <label class="field span-2"><span>Nombre del producto</span><input name="nombre" /></label>
+                <label class="field"><span>Nombre genérico</span><input name="generico" /></label>
+                <label class="field"><span>Marca</span><input name="marca" /></label>
+                <label class="field"><span>Vida útil declarada (o N/A)</span><input name="vidaUtilValor" placeholder="Ej.: 5 años desde la fabricación" /></label>
+                <label class="field"><span>Método de esterilización (o N/A)</span><input name="metodoEsterilizacion" placeholder="Ej.: óxido de etileno" /></label>
+                <label class="field span-2"><span>Indicaciones y usos (finalidad prevista)</span><textarea name="indicaciones" rows="3" placeholder="Tal como las declara el fabricante en un documento que pueda aportar"></textarea></label>
+                <label class="field span-2"><span>Advertencias, contraindicaciones y precauciones especiales</span><textarea name="advertencias" rows="3"></textarea></label>
+                <label class="field span-2"><span>Observaciones</span><textarea name="observaciones" rows="2"></textarea></label>
+              </div>
+            </section>
+
+            <section class="q-card">
+              <h3 class="card-title">Presentación comercial</h3>
+              <p class="card-help">Número de unidades o contenido por empaque, como se comercializa el producto. Solo se aceptan los valores de las listas desplegables del formulario.</p>
+              <div class="table-wrap">
+                <table class="data-table" id="tablaPres">
+                  <thead><tr><th>Empaque</th><th>Contenido</th><th>Unidad de medida</th><th>Muestra gratis</th><th></th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnAddPres">+ Agregar presentación</button>
+            </section>
+
+            <section class="q-card">
+              <h3 class="card-title">Componentes y composición</h3>
+              <p class="card-help">Partes que componen el dispositivo y su composición cualitativa (nombre genérico o químico).</p>
+              <div class="table-wrap">
+                <table class="data-table" id="tablaComp">
+                  <thead><tr><th>Parte</th><th>Composición cualitativa</th><th></th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnAddComp">+ Agregar parte</button>
+            </section>
+
+            <section class="q-card">
+              <h3 class="card-title">Referencias</h3>
+              <p class="card-help">Una fila por código, modelo o referencia, con su descripción, tal como aparecen en el CVL. Puede pegar filas copiadas de Excel (código y descripción separados por tabulación).</p>
+              <div class="table-wrap">
+                <table class="data-table" id="tablaRefs">
+                  <thead><tr><th>Familia</th><th>Código, modelo o referencia</th><th>Descripción</th><th>Estéril</th><th>Vida útil</th><th></th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="row-actions">
+                <button class="btn btn-ghost btn-sm" type="button" id="btnAddRef">+ Agregar referencia</button>
+                <button class="btn btn-ghost btn-sm" type="button" id="btnPasteRefs">Pegar desde Excel</button>
+              </div>
+              <textarea id="pasteArea" class="paste-area" rows="4" placeholder="Pegue aquí las filas (Código ⇥ Descripción, o Familia ⇥ Código ⇥ Descripción) y pulse Agregar filas" hidden></textarea>
+              <button class="btn btn-primary btn-sm" type="button" id="btnPasteApply" hidden>Agregar filas</button>
+            </section>
+
+            <section class="q-card">
+              <h3 class="card-title">Documentos con vigencia</h3>
+              <p class="card-help">Documentos del exterior sin vigencia declarada valen un (1) año desde su expedición (Decreto 4725, art. 44).</p>
+              <div class="grid-2">
+                <label class="field"><span>CVL: fecha de expedición</span><input type="date" name="cvlExpedicion" /></label>
+                <label class="field"><span>CVL: vigencia declarada (si la tiene)</span><input type="date" name="cvlVigencia" /></label>
+                <label class="field"><span>CCAA / BPM: número o radicado</span><input name="ccaaNumero" /></label>
+                <label class="field"><span>CCAA / BPM: vigente hasta</span><input type="date" name="ccaaVigencia" /></label>
+                <label class="field span-2"><span>Número de registro o permiso (si ya existe)</span><input name="numeroRegistro" placeholder="Se deja en blanco en un registro nuevo" /></label>
+              </div>
+            </section>
+
+            <section class="q-card">
+              <h3 class="card-title">Notificación electrónica</h3>
+              <p class="card-help">Datos de contacto para que el INVIMA notifique por correo. Se cargan de <code>config.local.json</code> si existe (ese archivo no se sube al repositorio) o se guardan solo en este navegador.</p>
+              <div class="grid-2">
+                <label class="field"><span>Correo de notificación</span><input type="email" name="notifCorreo" /></label>
+                <label class="field"><span>Teléfono</span><input name="notifTelefono" /></label>
+                <label class="field span-2"><span>Dirección</span><input name="notifDireccion" /></label>
+              </div>
+            </section>
+          </form>
+
+          <section class="q-card output-card">
+            <h3 class="card-title">Revisión de coherencia</h3>
+            <ul class="checks" id="validaciones"></ul>
+            <div class="row-actions">
+              <button class="btn btn-primary btn-sm" type="button" id="btnCopyResumen">Copiar resumen</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnCopyRefs">Copiar referencias (para Excel)</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnCsvRefs">Descargar referencias CSV</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnCsvPres">Descargar presentaciones CSV</button>
+            </div>
+            <pre class="resumen" id="resumen"></pre>
+          </section>
+        </div>
+
+        <!-- Sticker -->
+        <div class="panel" id="panel-sticker" role="tabpanel" hidden>
+          <p class="section-sub">Generado con los datos del formulario. Revíselo contra las etiquetas de fábrica antes de imprimirlo.</p>
+          <div class="sticker-layout">
+            <div class="sticker" id="sticker"></div>
+            <div>
+              <ul class="checks" id="stickerChecks"></ul>
+              <div class="row-actions">
+                <button class="btn btn-primary btn-sm" type="button" id="btnCopySticker">Copiar texto</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Plazos y tarifas -->
+        <div class="panel" id="panel-plazos" role="tabpanel" hidden>
+          <div class="grid-2 info-grid">
+            <section class="q-card">
+              <h3 class="card-title">Plazos frente a actos del INVIMA</h3>
+              <ul class="plain-list" id="plazos"></ul>
+            </section>
+            <section class="q-card">
+              <h3 class="card-title">Tarifas</h3>
+              <p class="card-help">Los valores y códigos cambian cada año. Consulte el Manual Tarifario del INVIMA vigente antes de pagar.</p>
+              <table class="data-table compact" id="tarifas">
+                <thead><tr><th>Modificación</th><th>Código</th><th>Excepción Ley 2069/2020</th></tr></thead>
+                <tbody></tbody>
+              </table>
+              <p class="note">Códigos vistos en el Formulario ASS-RSA-FM007 v17.</p>
+            </section>
+            <section class="q-card span-2">
+              <h3 class="card-title">Antes de radicar</h3>
+              <ul class="plain-list">
+                <li>Todo el dossier debe estar foliado (numerado). No se aceptan tachones ni enmendaduras.</li>
+                <li>El formulario va en Excel copiable, avalado por el director técnico y firmado por el representante legal o apoderado.</li>
+                <li>Los documentos del exterior van consularizados y legalizados, o apostillados, con traducción oficial.</li>
+              </ul>
+              <p class="note">Fuente: Cartilla instructivo del Formulario ASS-RSA-FM007 y Decreto 4725 de 2005.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Hecho por <a href="https://manuelmelo2001.github.io/">Manuel Melo</a> · Basado en las listas de chequeo y el Formulario Único del INVIMA · <a href="https://github.com/manuelmelo2001/invima-tramites">Código</a>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data/listas.js"></script>
+  <script src="data/tramites.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

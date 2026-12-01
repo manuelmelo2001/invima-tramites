@@ -1,0 +1,6 @@
+# Material privado: nunca subir
+*NO_SUBIR*
+privado/
+.claude/
+.env
+config.local.json
