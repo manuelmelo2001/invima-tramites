@@ -28,6 +28,7 @@ const DOCUMENTOS = {
     texto: "Si la solicitud la presenta un apoderado: poder especial (nombre del poderdante, nombre del abogado titulado y trámites para los que está facultado) o poder general (escritura pública o certificado de existencia donde figure el apoderado). Si se otorga en el extranjero debe estar consularizado y legalizado, o apostillado si el país está en la Convención de La Haya.",
     norma: "Decreto 4725, art. 19 lit. b",
     alFinal: true,
+    si: (c) => c.apoderado,
   },
   pago: {
     titulo: "Comprobante de pago",
@@ -210,10 +211,12 @@ const COMUNES_MOD = (c) => ["formulario", c.apoderado && "poder", "pago"].filter
 
 const TRAMITES = [
   { id: "rs-I-imp", grupo: "rs", riesgo: "I", modalidad: "importar", archivo: "01_Riesgo_I_importar_y_vender",
+    homologacion: "Si el equipo proviene de un país de referencia, el Decreto 3275 de 2009 homologa para equipos biomédicos de tecnología no controlada (riesgo I y IIa) los numerales 9, 11 y 12 de la tabla de anexos de la hoja (EB) del formulario (no aplica a modificaciones).",
     docs: [["cvl", 1], ["autorizacion", 2], ["descripcion", 3], ["estudios", 4], ["conformidad", 5], ["esterilizacion", 6], ["desecho", 7], ["vidaUtil", 8], ["etiquetas", 9], ["declManuales", 10], ["normas", 11], ["historial", 12]] },
   { id: "rs-I-fab", grupo: "rs", riesgo: "I", modalidad: "fabricar", archivo: "01.1_Riesgo_I_fabricar_y_vender",
     docs: [["descripcion", 1], ["estudios", 2], ["conformidad", 3], ["esterilizacion", 4], ["desecho", 5], ["vidaUtil", 6], ["etiquetas", 7], ["declManuales", 8], ["normas", 9]] },
   { id: "rs-IIa-imp", grupo: "rs", riesgo: "IIa", modalidad: "importar", archivo: "02_Riesgo_IIa_importar_y_vender",
+    homologacion: "Si el equipo proviene de un país de referencia, el Decreto 3275 de 2009 homologa para equipos biomédicos de tecnología no controlada (riesgo I y IIa) los numerales 9, 11 y 12 de la tabla de anexos de la hoja (EB) del formulario (no aplica a modificaciones).",
     docs: [["cvl", 1], ["autorizacion", 2], ["descripcion", 3], ["estudios", 4], ["conformidad", 5], ["esterilizacion", 6], ["desecho", 7], ["vidaUtil", 8], ["etiquetas", 9], ["declManuales", 10], ["infoCientifica", 11], ["riesgos", 12], ["normas", 13], ["historial", 14]] },
   { id: "rs-IIa-fab", grupo: "rs", riesgo: "IIa", modalidad: "fabricar", archivo: "02.1_Riesgo_IIa_fabricar_y_vender",
     aviso: "El encabezado de este archivo oficial dice \"RIESGO IIB y III\", pero su contenido corresponde a IIa (no trae los requisitos exclusivos de IIb y III). Verifíquelo contra la fuente oficial del INVIMA.",
@@ -233,8 +236,111 @@ const TRAMITES = [
     docs: [["cesion", 1], ["autorizacionCesionario", 2], ["existenciaExtranjera", 3]] },
 ];
 
-/* Códigos de tarifa de modificaciones vistos en el Formulario ASS-RSA-FM007 (verificar cada año) */
-const TARIFAS_MOD = [
+/* ---------- Dispositivo médico (no equipo) ----------
+ * Fuente: tabla "Documentos anexos a la solicitud de registro sanitario automático y previos o renovación de
+ * dispositivos médicos riesgo I, IIa, IIb y III" de la hoja (DM) del Formulario ASS-RSA-FM007 v17.
+ * Aquí los documentos comunes (formulario, poder, pago, CCAA…) están numerados dentro de la misma tabla.
+ * base: documento equivalente de equipo biomédico (para compartir las alertas).
+ */
+Object.assign(DOCUMENTOS, {
+  ccaaDm: { base: "ccaa",
+    titulo: "CCAA, BPM de dispositivos médicos y/o Certificado de Condiciones Técnico-Sanitarias",
+    texto: "Se indica la fecha y el número de radicado del certificado. Importados: el concepto debe estar aprobado en el CCAA; si el producto es una línea nueva no amparada, se aporta el radicado de notificación al Grupo Técnico de la Dirección de Dispositivos Médicos. Fabricados: la línea debe estar aprobada en BPM y/o en el Certificado de Condiciones Técnico-Sanitarias. Importación para uso propio (el dispositivo no sale del dominio de la institución; solo para dispositivos que no son de un solo uso): certificación de que será para uso propio y no se comercializará.",
+    norma: "Decreto 4725, art. 18 lit. b" },
+  descripcionDm: { base: "descripcion",
+    titulo: "Descripción del dispositivo médico",
+    texto: "Indicaciones, contraindicaciones, advertencias, componentes principales, accesorios y relación con el paciente, todo en español. La presentación comercial es el número de unidades o contenido por empaque como se comercializa el producto. Si hay muestra gratis o muestra sin valor comercial, indique a qué presentación corresponde y aporte su etiquetado, que no puede cubrir información de fábrica.",
+    norma: "Decreto 4725, art. 18 lit. c" },
+  estudiosDm: { base: "estudios",
+    titulo: "Estudios técnicos y comprobaciones analíticas",
+    texto: "A) Resumen de los documentos de verificación y validación del diseño (informe de pruebas durante la fabricación). B) Certificado de análisis del producto terminado con especificaciones y valores o rangos de aceptación. El diseño debe cumplir las normas y reglamentos técnicos vigentes específicos.",
+    norma: "Decreto 4725, art. 18 lit. d" },
+  conformidadDm: { base: "conformidad",
+    titulo: "Declaración de conformidad emitida por el fabricante",
+    texto: "Con la razón social y el domicilio del fabricante, el nombre del producto, las referencias, códigos o modelos y las normas empleadas en el diseño y la fabricación. Sirve como medio aclaratorio, pero no reemplaza el CVL expedido por la autoridad competente (ver Circular 5000-001-22, numeral 7).",
+    norma: "Decreto 4725, art. 18 lit. i" },
+  esterilizacionDm: { base: "esterilizacion", si: (c) => c.esteril,
+    titulo: "Método de esterilización",
+    texto: "Métodos empleados con su procedimiento, norma de referencia, estudios, resultados y conclusiones. Con óxido de etileno, el estudio de trazas o residuos (EO y ECH). El método debe coincidir con el inserto y las etiquetas de fábrica. Si el dispositivo no viene estéril pero requiere esterilidad para usarse, carta aclaratoria del fabricante y el método a aplicar en el IFU y la etiqueta.",
+    norma: "Decreto 4725, art. 18 lit. e" },
+  desechoDm: { base: "desecho",
+    titulo: "Método de desecho o disposición final",
+    texto: "Documento del fabricante que describa el método de desecho o disposición final, junto con el inserto donde se especifique.",
+    norma: "Decreto 4725, art. 18 lit. f" },
+  vidaUtilDm: { base: "vidaUtil",
+    titulo: "Vida útil",
+    texto: "Estériles o no estériles que declaran vida útil: estudios de estabilidad (por esterilidad, envejecimiento natural, envejecimiento acelerado o almacenamiento) con resumen del método y procedimiento, verificación, validación y resultado o conclusión. Si el dispositivo no aplica declarar vida útil, carta aclaratoria del fabricante.",
+    norma: "Decreto 4725, art. 18 lit. d" },
+  etiquetasDm: { base: "etiquetas",
+    titulo: "Artes originales de las etiquetas e insertos",
+    texto: "A) Etiquetas originales del fabricante con, como mínimo, nombre del producto o referencia, nombre y domicilio del fabricante y símbolos de seguridad internacionales. B) Sticker del importador con nombre del producto, modelo y/o referencia, nombre y dirección del importador y número de registro sanitario. C) Inserto (IFU) en castellano con información para un uso seguro (indicación, presentación comercial, precauciones, advertencias, disposición final, limpieza, desinfección, esterilización, almacenamiento, entre otros). Si hay muestra gratis, debe reflejarse en el etiquetado.",
+    norma: "Decreto 4725, art. 18 lit. g" },
+  infoCientificaDm: { base: "infoCientifica",
+    titulo: "Información científica que respalde la seguridad (IIa, IIb y III)",
+    texto: "Evaluación biológica según el dispositivo (citotoxicidad, toxicidad sistémica, pirogenicidad, sensibilización, irritación o reactividad intracutánea, genotoxicidad, alergenicidad, hemocompatibilidad y carcinogenicidad) para lo que esté en contacto directo con el paciente, con el resumen de los estudios; para tecnologías suficientemente demostradas, evidencia indexada o publicada sobre el material específico. Dispositivos activos: pruebas eléctricas y de compatibilidad electromagnética (por ejemplo normas IEC).",
+    norma: "Decreto 4725, art. 18 lit. j" },
+  riesgosDm: { base: "riesgos",
+    titulo: "Análisis de riesgos emitido por el fabricante (IIa, IIb y III)",
+    texto: "Riesgos detectados en diseño y manufactura, causas, severidad, ocurrencia, detectabilidad y medidas de mitigación de cada uno (evaluación y control del riesgo). Ejemplo: norma ISO 14971.",
+    norma: "Decreto 4725, art. 18 lit. j" },
+  normasDm: { base: "normas", alFinal: true,
+    titulo: "Lista de normas empleadas",
+    texto: "Normas de referencia internacional aplicadas total o parcialmente.",
+    norma: "Decreto 4725, art. 18 lit. j" },
+  historialDm: { base: "historial",
+    titulo: "Historial comercial (productos importados)",
+    texto: "Expedido por el fabricante: países donde se vende el dispositivo, indicando si ha presentado o no alertas sanitarias relacionadas con él.",
+    norma: "Decreto 4725, art. 29 lit. a" },
+  clinicosDm: { base: "clinicos",
+    titulo: "Estudios clínicos (IIb y III)",
+    texto: "Realizados en pacientes para demostrar seguridad y efectividad. Se pueden entregar estudios clínicos publicados de tecnologías similares o equivalentes.",
+    norma: "Decreto 4725, art. 18 lit. k" },
+  tarjetaImplante: { si: (c) => c.implantable,
+    titulo: "Tarjeta de implante (IIb y III implantables)",
+    texto: "Arte con nombre y modelo del dispositivo, número de lote, número de serie, dirección del fabricante, institución donde se realizó el implante, fecha e identificación del paciente. Aplica a implantables (más de 30 días en el cuerpo, art. 2 del Decreto 4725) de riesgo IIb y III.",
+    norma: "Decreto 4725, art. 40" },
+});
+
+/* Numerales de la tabla de la hoja (DM) · imp: solo productos importados */
+const DM_ITEMS = [
+  [1, "formulario"], [2, "poder"], [3, "pago"], [4, "cvl", "imp"], [5, "autorizacion", "imp"], [6, "existencia"], [7, "ccaaDm"],
+  [8, "descripcionDm"], [9, "estudiosDm"], [10, "conformidadDm"], [11, "esterilizacionDm"], [12, "desechoDm"], [13, "vidaUtilDm"],
+  [14, "etiquetasDm"], [15, "infoCientificaDm"], [16, "riesgosDm"], [17, "normasDm"], [18, "historialDm", "imp"], [19, "clinicosDm"], [20, "tarjetaImplante"],
+];
+/* "Riesgo I: requisitos del 1 al 14 y el 17, 18 · Riesgo IIa: del 1 al 18 · Riesgo IIb y III: todos" */
+const DM_NUMERALES = {
+  I: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18],
+  IIa: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+  IIb: DM_ITEMS.map(([n]) => n),
+};
+const DM_OTROS = [
+  "Si el nombre del producto no coincide con el del CVL o la declaración de conformidad, se acepta una declaración del fabricante que aclare el nombre del dispositivo.",
+  "Presentación comercial: la que establece el fabricante en la etiqueta, construida con las listas desplegables del formulario. Para amparar muestra gratis, marque la presentación y adjunte el rótulo con esa observación.",
+  "Los estudios y documentos técnicos pueden venir en idioma original con su resumen en castellano (Decreto 4725, art. 49).",
+  "Advertencias, contraindicaciones y precauciones: la información más relevante que el fabricante considere, acorde a la ficha técnica y los insertos.",
+  "Documentos expedidos en el extranjero con información oficial: Decreto 4725, art. 44, y art. 251 del Código General del Proceso.",
+  "Esterilización: indique si el producto es estéril y el método del fabricante; si no es estéril, el fabricante debe indicar que no aplica vida útil.",
+  "El INVIMA puede pedir información adicional de seguridad con justificación técnica (Decreto 4725, art. 18 lit. i).",
+];
+for (const r of ["I", "IIa", "IIb"]) for (const modalidad of ["importar", "fabricar"]) {
+  const docs = DM_ITEMS.filter(([n, , imp]) => DM_NUMERALES[r].includes(n) && !(imp && modalidad === "fabricar")).map(([n, id]) => [id, n]);
+  TRAMITES.push({
+    id: `dm-${r}-${modalidad === "importar" ? "imp" : "fab"}`, grupo: "rs", producto: "dm", riesgo: r, modalidad, numerados: true,
+    archivo: "Formulario ASS-RSA-FM007 v17, hoja (DM), tabla de documentos anexos",
+    homologacion: modalidad === "importar" ? (r === "IIb"
+      ? "Si el producto proviene de un país de referencia, el Decreto 3275 de 2009 homologa los numerales 9, 11, 12 y 19 para riesgo IIb (no aplica a modificaciones)."
+      : "Si el producto proviene de un país de referencia, el Decreto 3275 de 2009 homologa los numerales 9, 11 y 12 para riesgo I y IIa (no aplica a modificaciones).") : null,
+    otros: DM_OTROS,
+    docs,
+  });
+}
+
+/* Códigos de tarifa vistos en el Formulario ASS-RSA-FM007 v17 (verificar cada año en el Manual Tarifario) */
+const TARIFAS = [
+  { tipo: "Registro de dispositivo médico, riesgo I y IIa", codigo: "3003", excepcion: "90091" },
+  { tipo: "Registro de dispositivo médico, riesgo IIb y III", codigo: "3004", excepcion: "90092" },
+  { tipo: "Registro de equipo biomédico, riesgo I y IIa", codigo: "3003", excepcion: "90091" },
+  { tipo: "Registro de equipo biomédico de tecnología controlada, IIb y III", codigo: "3005", excepcion: "—" },
   { tipo: "Modificación legal", codigo: "4001-36", excepcion: "90116" },
   { tipo: "Modificación técnica", codigo: "4001-37", excepcion: "90117" },
   { tipo: "Modificación técnico-legal", codigo: "4001-38", excepcion: "90118" },
@@ -276,7 +382,7 @@ const LECCIONES = [
   { id: "clinicosRecientes", docs: ["clinicos"],
     texto: "Los estudios clínicos deben ser de máximo 10 años, publicados en revistas indexadas y con el mayor nivel de evidencia disponible (metaanálisis, ensayos controlados, estudios multicéntricos). Se aceptan tecnologías equivalentes si son comparables en composición, mecanismo, vía e indicaciones. Deben ser legibles, no pixelados.",
     fuente: "Decreto 4725, art. 18 lit. k" },
-  { id: "tarjetaImplante", docs: ["descripcion", "etiquetas"], si: (c) => c.implantable,
+  { id: "tarjetaImplante", docs: ["tarjetaImplante", "descripcion", "etiquetas"], si: (c) => c.implantable,
     texto: "Para implantables se aporta la tarjeta de implante con, como mínimo: nombre y modelo, lote o serie, nombre y dirección del fabricante, institución y fecha de implantación e identificación del paciente. Una hoja de gastos de cirugía no la reemplaza.",
     fuente: "Decreto 4725, art. 40" },
   { id: "poderApostillado", docs: ["poder"], si: (c) => c.poderExterior,

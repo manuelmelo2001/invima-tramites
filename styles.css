@@ -336,3 +336,4 @@ textarea { resize: vertical; }
 }
 .data-table td input[data-k="descripcion"] { min-width: 260px; }
 .data-table td input[data-k="codigo"] { min-width: 140px; }
+.callout.homologa { margin: 0 0 18px; }

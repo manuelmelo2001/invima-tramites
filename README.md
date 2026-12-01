@@ -8,7 +8,7 @@ Herramienta web estática para preparar trámites de **dispositivos médicos y e
 
 ## Qué hace
 
-1. **Guía de requisitos por trámite.** Registro sanitario o permiso de comercialización (nuevo o renovación) para riesgo I, IIa, IIb y III, importar o fabricar, y las modificaciones de adición de referencias (Y1), adición de fabricante (H), adición de importador y cambio de titular. Cada requisito muestra su numeral en la lista de chequeo oficial y, cuando aplica, el artículo del Decreto 4725.
+1. **Guía de requisitos por trámite.** Registro sanitario o permiso de comercialización (nuevo o renovación) para riesgo I, IIa, IIb y III, importar o fabricar, tanto de equipo biomédico (listas de chequeo del INVIMA) como de dispositivo médico (tabla de anexos de la hoja "(DM)" del formulario, con los numerales que aplican a cada riesgo), y las modificaciones de adición de referencias (Y1), adición de fabricante (H), adición de importador y cambio de titular. Cada requisito muestra su numeral en la lista de chequeo oficial y, cuando aplica, el artículo del Decreto 4725.
 2. **Lista de chequeo del dossier.** Estado por requisito (cumple, parcial, no cumple, no verificable), documento y página, observación, progreso, listado de pendientes, exportación a CSV e impresión. Los requisitos que dependen del producto (estéril, vida útil, poder) se ajustan solos, y los que se completan al final (formulario, poder, pago, lista de normas) no cuentan como faltantes.
 3. **Alertas de requerimientos del INVIMA.** Errores frecuentes que el INVIMA ha objetado en autos de requerimiento, redactados como reglas generales y sin datos de ningún caso.
 4. **Notas prácticas del gestor.** Criterio de trabajo marcado aparte y desactivable, porque no son requisitos oficiales.
@@ -42,12 +42,11 @@ Para revisar o actualizar un requisito, edite `data/tramites.js`: cada trámite 
 
 - Decreto 4725 de 2005.
 - Listas de chequeo del INVIMA por trámite para equipo biomédico (riesgo I, IIa, IIb y III; importar y fabricar) y modificaciones.
-- Formulario Único ASS-RSA-FM007 v17, su cartilla instructiva y la hoja "LISTAS DESPLEGABLES PC".
+- Formulario Único ASS-RSA-FM007 v17: tabla de documentos anexos de la hoja "(DM)", notas de tarifas y homologación (Decreto 3275 de 2009), su cartilla instructiva y la hoja "LISTAS DESPLEGABLES PC".
 - Circular Externa 5000-0001-22.
 
 ## Limitaciones
 
-- Las listas de chequeo oficiales incluidas son de **equipo biomédico**. Para dispositivos médicos que no son equipos, la herramienta lo advierte y se deben verificar los requisitos contra el art. 18 del Decreto 4725 y la hoja "(DM)" del formulario.
 - La lista oficial de riesgo IIa para fabricar dice "IIB y III" en su encabezado, aunque su contenido corresponde a IIa; la herramienta lo señala.
 - Las tarifas cambian cada año: consulte el Manual Tarifario vigente del INVIMA.
 - Es una herramienta de apoyo; no reemplaza la revisión de un profesional ni la consulta de los requisitos vigentes en los canales oficiales del INVIMA.

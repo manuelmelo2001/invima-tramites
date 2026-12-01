@@ -73,7 +73,8 @@
   function tramiteActual() {
     const c = ctx();
     if (c.grupo === "mod") return TRAMITES.find((t) => t.id === c.mod);
-    return TRAMITES.find((t) => t.id === `rs-${c.riesgo}-${c.modalidad === "importar" ? "imp" : "fab"}`);
+    const pref = c.producto === "dm" ? "dm" : "rs";
+    return TRAMITES.find((t) => t.id === `${pref}-${c.riesgo}-${c.modalidad === "importar" ? "imp" : "fab"}`);
   }
 
   function hojaFormulario() {
@@ -107,7 +108,6 @@
     const c = state.config;
     $$("[data-show]", configForm).forEach((el) => (el.hidden = el.dataset.show !== c.grupo));
     $("[data-show-if=apoderado]").hidden = !c.apoderado;
-    $("#dmPending").hidden = !(c.grupo === "rs" && c.producto === "dm");
   }
 
   configForm.addEventListener("change", (e) => {
@@ -123,16 +123,20 @@
   function itemsTramite() {
     const t = tramiteActual();
     const c = ctx();
-    const comunes = (t.grupo === "mod" ? COMUNES_MOD(c) : COMUNES_RS(c)).map((id) => ({ id, n: null, grupo: "comun" }));
+    const comunes = t.numerados ? [] : (t.grupo === "mod" ? COMUNES_MOD(c) : COMUNES_RS(c)).map((id) => ({ id, n: null, grupo: "comun" }));
     const especificos = t.docs.map(([id, n]) => ({ id, n, grupo: "especifico" }));
     const todos = [...comunes, ...especificos];
-    const presentes = new Set(todos.filter((it) => !DOCUMENTOS[it.id].si || DOCUMENTOS[it.id].si(c)).map((it) => it.id));
+    // Los documentos de la hoja (DM) comparten alertas con su equivalente de equipo biomédico (campo base)
+    const base = (id) => DOCUMENTOS[id].base || id;
+    const aplicaDoc = (id) => !DOCUMENTOS[id].si || DOCUMENTOS[id].si(c);
+    const presentes = new Set(todos.filter((it) => aplicaDoc(it.id)).map((it) => base(it.id)));
     // Cada alerta se muestra una sola vez, en el primer documento de su lista que esté en el trámite
     const hogar = (x) => (!x.si || x.si(c)) ? x.docs.find((d) => presentes.has(d)) : null;
     return todos.map((it) => {
       const doc = DOCUMENTOS[it.id];
-      const aplica = presentes.has(it.id);
-      return { ...it, doc, aplica, lecciones: LECCIONES.filter((l) => hogar(l) === it.id), notas: NOTAS.filter((n) => hogar(n) === it.id) };
+      const aplica = aplicaDoc(it.id);
+      const b = base(it.id);
+      return { ...it, doc, aplica, lecciones: aplica ? LECCIONES.filter((l) => hogar(l) === b) : [], notas: aplica ? NOTAS.filter((n) => hogar(n) === b) : [] };
     });
   }
 
@@ -148,11 +152,11 @@
     let grupoPrevio = null;
     for (const it of items) {
       if (it.grupo !== grupoPrevio) {
-        html.push(`<h3 class="group-title">${it.grupo === "comun" ? "Documentos comunes (tabla de anexos del formulario)" : `Requisitos específicos · ${esc(t.archivo)}`}</h3>`);
+        html.push(`<h3 class="group-title">${it.grupo === "comun" ? "Documentos comunes (tabla de anexos del formulario)" : t.numerados ? "Documentos anexos · hoja (DM) del formulario" : `Requisitos específicos · ${esc(t.archivo)}`}</h3>`);
         grupoPrevio = it.grupo;
       }
       const st = estadoDe(t.id, it.id);
-      const fuente = it.n ? `Numeral ${it.n} de la lista oficial ${t.archivo}` : "Formulario Único ASS-RSA-FM007";
+      const fuente = it.n ? (t.numerados ? `Numeral ${it.n} de la tabla de anexos, hoja (DM) del formulario ASS-RSA-FM007 v17` : `Numeral ${it.n} de la lista oficial ${t.archivo}`) : "Formulario Único ASS-RSA-FM007";
       const badges = [];
       if (!it.aplica) badges.push('<span class="badge">No aplica con la configuración actual</span>');
       if (it.doc.alFinal) badges.push('<span class="badge final">Se completa al final</span>');
@@ -174,6 +178,8 @@
           </div>
         </article>`);
     }
+    if (t.homologacion) html.unshift(`<div class="callout nota homologa"><span class="k">Países de referencia</span><p>${esc(t.homologacion)}</p></div>`);
+    if (t.otros) html.push(`<h3 class="group-title">Otros elementos del trámite (instructivo del formulario)</h3><ul class="plain-list">${t.otros.map((o) => `<li>${esc(o)}</li>`).join("")}</ul>`);
     cont.innerHTML = html.join("");
     cont.classList.toggle("hide-notas", !state.ui.notas);
     $("#toggleNotas").checked = state.ui.notas;
@@ -597,7 +603,7 @@
   /* ---------- Plazos y tarifas ---------- */
   function renderInfo() {
     $("#plazos").innerHTML = PLAZOS.map((p) => `<li>${esc(p)}</li>`).join("");
-    $("#tarifas tbody").innerHTML = TARIFAS_MOD.map((t) => `<tr><td>${esc(t.tipo)}</td><td><code>${esc(t.codigo)}</code></td><td><code>${esc(t.excepcion)}</code></td></tr>`).join("");
+    $("#tarifas tbody").innerHTML = TARIFAS.map((t) => `<tr><td>${esc(t.tipo)}</td><td><code>${esc(t.codigo)}</code></td><td><code>${esc(t.excepcion)}</code></td></tr>`).join("");
   }
 
   /* ---------- Render general ---------- */
@@ -662,7 +668,8 @@
 
   /* ---------- Datos de notificación desde config.local.json (opcional, no se sube) ---------- */
   async function cargarConfigLocal() {
-    if (location.protocol === "file:") return;
+    // Solo en un servidor local: en la versión publicada ese archivo no existe
+    if (!["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return;
     try {
       const r = await fetch("config.local.json", { cache: "no-store" });
       if (!r.ok) return;
